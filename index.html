@@ -44,6 +44,25 @@
         background: #cbd5e1;
         border-radius: 4px;
       }
+
+      /* CRITICAL LAYOUT FALLBACK: 
+         Ensures layout structure exists immediately before Tailwind loads via CDN.
+         Prevents "Layout Shift" and overlapping text.
+      */
+      .sidebar-fallback {
+        width: 16rem; /* w-64 equivalent */
+        flex-shrink: 0;
+        background-color: #1e293b; /* slate-850 equivalent */
+        height: 100vh;
+        position: sticky;
+        top: 0;
+      }
+      .main-content-fallback {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
     </style>
   <script type="importmap">
 {

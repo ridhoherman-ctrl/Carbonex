@@ -18,7 +18,9 @@ const Sidebar: React.FC<SidebarProps> = ({ currentModule, setModule }) => {
   ];
 
   return (
-    <div className="w-64 bg-slate-850 text-white min-h-screen flex flex-col shadow-xl fixed left-0 top-0">
+    // CHANGED: Removed 'fixed left-0 top-0', added 'sticky top-0 h-screen shrink-0'
+    // Added 'sidebar-fallback' class for safety
+    <div className="sidebar-fallback w-64 bg-slate-850 text-white h-screen flex flex-col shadow-xl sticky top-0 shrink-0 z-50 overflow-y-auto custom-scroll">
       <div className="p-6 border-b border-slate-700">
         <h1 className="text-xl font-bold tracking-wider text-primary-500">CARBON<span className="text-white">EX</span></h1>
         <p className="text-[10px] text-slate-400 mt-1 uppercase tracking-widest">Global Coal Trading ERP</p>
@@ -41,7 +43,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentModule, setModule }) => {
         ))}
       </nav>
 
-      <div className="p-4 border-t border-slate-700">
+      <div className="p-4 border-t border-slate-700 mt-auto">
         <div className="flex items-center space-x-3">
           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary-500 to-emerald-500 flex items-center justify-center text-xs font-bold text-white shadow-md">AD</div>
           <div>

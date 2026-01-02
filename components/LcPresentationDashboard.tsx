@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { DocumentRecord, DocumentStatus, ShipmentMV, DiscrepancyResult } from '../types';
 import { FileCheck, AlertTriangle, Loader2, CheckCircle2, XCircle, Eye, Banknote, ShieldAlert, ChevronDown, ChevronUp } from 'lucide-react';
@@ -21,7 +20,7 @@ const LcPresentationDashboard: React.FC<Props> = ({ documents, lcNumber, shipmen
   const readyDocs = requiredDocs.filter(d => d.status === DocumentStatus.APPROVED || d.status === DocumentStatus.ISSUED);
   
   // Calculate readiness based on Clean Status (No Errors)
-  const cleanDocsCount = Object.values(resultsMap).filter(r => !r.hasError).length;
+  const cleanDocsCount = Object.values(resultsMap).filter((r: DiscrepancyResult) => !r.hasError).length;
   // Simple progress: (Ready Docs + Clean Docs Check) / (Total * 2) -> just conceptual
   const progress = Math.round((readyDocs.length / requiredDocs.length) * 100);
 

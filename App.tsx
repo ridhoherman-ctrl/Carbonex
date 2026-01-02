@@ -4,13 +4,14 @@ import OperationOverview from './components/OperationOverview';
 import LcPresentationDashboard from './components/LcPresentationDashboard';
 import PlanningModule from './components/PlanningModule';
 import SettingsModal from './components/SettingsModal';
+import Dashboard from './components/Dashboard'; // Import Dashboard
 import { MOCK_SHIPMENT, MOCK_DOCUMENTS } from './constants';
 import { ShipmentMV } from './types';
 import { Settings, Bell, Search, PlusCircle, RefreshCw } from 'lucide-react';
 import { fetchShipments, saveShipment } from './services/firebase';
 
 const App: React.FC = () => {
-  const [currentModule, setModule] = useState('operation');
+  const [currentModule, setModule] = useState('dashboard'); // Default to Dashboard now
   const [showSettings, setShowSettings] = useState(false);
   const [loading, setLoading] = useState(true);
   
@@ -55,6 +56,12 @@ const App: React.FC = () => {
     await saveShipment(updatedShipment);
   };
 
+  // Handler for dashboard click to view specific shipment
+  const handleViewShipmentFromDashboard = (id: string) => {
+      setSelectedShipmentId(id);
+      setModule('operation');
+  };
+
   const renderContent = () => {
     if (loading) {
       return (
@@ -64,14 +71,15 @@ const App: React.FC = () => {
       );
     }
 
+    if (currentModule === 'dashboard') {
+        return <Dashboard shipments={shipments} onViewShipment={handleViewShipmentFromDashboard} />;
+    }
+
     if (!activeShipment && currentModule === 'operation') {
       return <div className="p-8 text-center text-slate-500">No active shipments found. Please create one in Planning module.</div>;
     }
 
     switch (currentModule) {
-      case 'dashboard':
-        return <div className="p-8 text-slate-500">Dashboard Overview Component (Placeholder)</div>;
-      
       case 'planning':
         return <PlanningModule onSave={handleCreateShipment} />;
 
@@ -126,7 +134,9 @@ const App: React.FC = () => {
     <div className="flex min-h-screen bg-slate-50 font-sans text-slate-900">
       <Sidebar currentModule={currentModule} setModule={setModule} />
       
-      <main className="ml-64 flex-1 flex flex-col">
+      {/* CHANGED: Removed 'ml-64', added 'main-content-fallback' class. 
+          Sidebar is now sticky, so we use flex-1 to fill remaining space. */}
+      <main className="main-content-fallback flex-1 flex flex-col min-w-0">
         {/* Top Header */}
         <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 sticky top-0 z-20">
           <div className="flex items-center text-slate-400 bg-slate-100 rounded-lg px-3 py-1.5 w-96">
@@ -165,7 +175,7 @@ const App: React.FC = () => {
            {/* Breadcrumb-ish indicator */}
            <div className="mb-6 flex items-center justify-between">
               <h2 className="text-2xl font-bold text-slate-800 capitalize">{currentModule === 'planning' ? 'Create New Shipment' : currentModule.replace('-', ' ')}</h2>
-              {currentModule === 'operation' && activeShipment && (
+              {currentModule === 'operation' && activeShipment && currentModule !== 'dashboard' && (
                 <div className="flex space-x-2">
                     <span className="px-3 py-1 bg-white border border-slate-200 rounded text-xs font-medium text-slate-500">
                         ID: {activeShipment.id}

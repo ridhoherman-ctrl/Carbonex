@@ -141,3 +141,23 @@ export interface DiscrepancyResult {
   aiAnalysisErrors: string[]; // Semantic/Text errors
   checkedAt: string;
 }
+
+// --- CENTRALIZED CHECKLIST TYPES ---
+
+export type ChecklistAction = 'openInvoice' | 'openPackingList' | 'openTruthStatement' | 'openLcStatement' | 'openSI' | 'openPbmLetter';
+
+export interface ChecklistItem {
+  id: string;
+  label: string;
+  requiredFor: 'MV' | 'BARGE' | 'BOTH';
+  isSystemGenerated: boolean;
+  actionKey?: ChecklistAction;
+  defaultStatus: ChecklistStatus;
+}
+
+export interface ProcessStage {
+  id: string;
+  title: string;
+  description: string;
+  items: ChecklistItem[];
+}

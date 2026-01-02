@@ -1,37 +1,15 @@
+
 import React, { useState, useRef } from 'react';
-import { ShipmentMV, ShipmentType, ChecklistStatus } from '../types';
+import { ShipmentMV, ShipmentType, ChecklistStatus, ChecklistItem, ChecklistAction } from '../types';
+import { CHECKLIST_STAGES } from '../constants'; // Imported centralized config
 import { CheckCircle2, Circle, FileText, Upload, ChevronDown, ChevronUp, AlertCircle, PlayCircle, X, FileCheck, RefreshCw } from 'lucide-react';
 
 interface Props {
   shipment: ShipmentMV;
   onClose: () => void;
   onStatusChange: (id: string, status: ChecklistStatus) => void;
-  // Actions to trigger generators defined in parent
-  actions: {
-    openInvoice: () => void;
-    openPackingList: () => void;
-    openTruthStatement: () => void;
-    openLcStatement: () => void; 
-    openSI: () => void;
-    openPbmLetter: () => void;
-  }
-}
-
-interface ChecklistItem {
-  id: string;
-  label: string;
-  requiredFor: 'MV' | 'BARGE' | 'BOTH';
-  isSystemGenerated: boolean;
-  actionKey?: keyof Props['actions']; // Map to the actions prop
-  defaultStatus: ChecklistStatus;
-  status?: ChecklistStatus; // New field to hold current status
-}
-
-interface ProcessStage {
-  id: string;
-  title: string;
-  description: string;
-  items: ChecklistItem[];
+  // Typed actions based on centralized definition
+  actions: Record<ChecklistAction, () => void>;
 }
 
 const ComplianceChecklist: React.FC<Props> = ({ shipment, onClose, onStatusChange, actions }) => {
@@ -41,78 +19,9 @@ const ComplianceChecklist: React.FC<Props> = ({ shipment, onClose, onStatusChang
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeUploadId, setActiveUploadId] = useState<string | null>(null);
 
-  // --- BUSINESS LOGIC: DEFINING THE COMPLIANCE FLOW ---
-  const stages: ProcessStage[] = [
-    {
-      id: 'stage-pre',
-      title: '1. Pre-Shipment & Royalty (MOMS)',
-      description: 'Persyaratan sebelum muat & Pembayaran PNBP',
-      items: [
-        { id: 'pre-1', label: 'Sales Contract (Signed)', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'UPLOADED' },
-        { id: 'pre-2', label: 'Shipping Instruction (SI) to Miner', requiredFor: 'BOTH', isSystemGenerated: true, actionKey: 'openSI', defaultStatus: 'PENDING' },
-        { id: 'pre-3', label: 'Bukti Bayar Royalty (Billing PNBP/MOMS)', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'pre-4', label: 'SKAB (Surat Keterangan Asal Barang) - Asli', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'pre-5', label: 'Surat Kirim Miner - Asli', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'pre-6', label: 'Laporan Hasil Verifikasi (LHV) - If Required', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-      ]
-    },
-    {
-      id: 'stage-ls',
-      title: '2. Penerbitan Laporan Surveyor (LS)',
-      description: 'Syarat wajib Ekspor (INSW/Kemendag)',
-      items: [
-        { id: 'ls-1', label: 'Surat Pernyataan Kebenaran Dokumen (Legal)', requiredFor: 'BOTH', isSystemGenerated: true, actionKey: 'openTruthStatement', defaultStatus: 'PENDING' },
-        { id: 'ls-0', label: 'Surat Pernyataan Penggunaan L/C (Permendag 102)', requiredFor: 'BOTH', isSystemGenerated: true, actionKey: 'openLcStatement', defaultStatus: 'PENDING' },
-        { id: 'ls-2', label: 'Shipping Instruction (SI) to Surveyor', requiredFor: 'BOTH', isSystemGenerated: true, actionKey: 'openSI', defaultStatus: 'PENDING' },
-        { id: 'ls-3', label: 'Commercial Invoice (Proforma/Final)', requiredFor: 'BOTH', isSystemGenerated: true, actionKey: 'openInvoice', defaultStatus: 'PENDING' },
-        { id: 'ls-4', label: 'Packing List (Proforma/Final)', requiredFor: 'BOTH', isSystemGenerated: true, actionKey: 'openPackingList', defaultStatus: 'PENDING' },
-        { id: 'ls-5', label: 'Draft Bill of Lading (Konsep B/L)', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'ls-6', label: 'Stowage Plan (Rencana Muat)', requiredFor: 'MV', isSystemGenerated: false, defaultStatus: 'PENDING' },
-      ]
-    },
-    {
-      id: 'stage-customs',
-      title: '3. Customs Clearance (PEB & NPE)',
-      description: 'Pemberitahuan Ekspor Barang ke Bea Cukai',
-      items: [
-        { id: 'cus-1', label: 'Draft LS (Laporan Surveyor)', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'cus-2', label: 'Commercial Invoice (Final)', requiredFor: 'BOTH', isSystemGenerated: true, actionKey: 'openInvoice', defaultStatus: 'PENDING' },
-        { id: 'cus-3', label: 'Packing List (Final)', requiredFor: 'BOTH', isSystemGenerated: true, actionKey: 'openPackingList', defaultStatus: 'PENDING' },
-        { id: 'cus-4', label: 'Polis Asuransi (Marine Cargo Insurance)', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'cus-5', label: 'Bukti Setor Pajak Ekspor (Billing Bea Keluar)', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'cus-6', label: 'Surat Penunjukan PPJK (Instruction)', requiredFor: 'BOTH', isSystemGenerated: true, actionKey: 'openSI', defaultStatus: 'PENDING' },
-      ]
-    },
-    {
-      id: 'stage-ops',
-      title: '4. Port Operations & Clearance',
-      description: 'Syarat Berlayar (Harbour Master)',
-      items: [
-        { id: 'ops-1', label: 'Surat Penunjukan PBM (Stevedoring)', requiredFor: 'MV', isSystemGenerated: true, actionKey: 'openPbmLetter', defaultStatus: 'PENDING' },
-        { id: 'ops-2', label: 'Mate\'s Receipt (Resi Mualim)', requiredFor: 'MV', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'ops-3', label: 'Manifest Cargo', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'ops-4', label: 'SPB (Surat Persetujuan Berlayar)', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-      ]
-    },
-    {
-      id: 'stage-bank',
-      title: '5. Banking & L/C Negotiation',
-      description: 'Penyerahan dokumen ke Bank (Discrepancy Check)',
-      items: [
-        { id: 'bnk-1', label: 'Full Set Original Clean on Board B/L (3/3)', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'bnk-2', label: 'Certificate of Analysis (COA)', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'bnk-3', label: 'Certificate of Weight (COW)', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'bnk-4', label: 'Certificate of Origin (COO / SKA)', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-        { id: 'bnk-5', label: 'Beneficiary Certificate', requiredFor: 'BOTH', isSystemGenerated: false, defaultStatus: 'PENDING' },
-      ]
-    }
-  ];
-
-  const toggleVerify = (item: ChecklistItem) => {
-    // Current status is now available directly on the item due to mapping
-    const current = item.status || 'PENDING';
+  const toggleVerify = (item: ChecklistItem, currentStatus: ChecklistStatus) => {
     // Toggle Logic: If Verified, go back to Pending. If not, go to Verified.
-    const newStatus: ChecklistStatus = current === 'VERIFIED' ? 'PENDING' : 'VERIFIED';
+    const newStatus: ChecklistStatus = currentStatus === 'VERIFIED' ? 'PENDING' : 'VERIFIED';
     onStatusChange(item.id, newStatus);
   };
 
@@ -189,9 +98,10 @@ const ComplianceChecklist: React.FC<Props> = ({ shipment, onClose, onStatusChang
         {/* Content - Accordion List */}
         <div className="flex-1 overflow-y-auto custom-scroll bg-slate-50 p-6 space-y-4">
             
-            {stages.map((stage) => {
+            {/* Render items from centralized CHECKLIST_STAGES */}
+            {CHECKLIST_STAGES.map((stage) => {
                 // Filter items based on Shipment Type
-                // Map status from props to item.status
+                // Map status from shipment.checklistStatuses
                 const relevantItems = stage.items
                     .filter(i => i.requiredFor === 'BOTH' || (shipment.type === ShipmentType.MOTHER_VESSEL ? i.requiredFor === 'MV' : i.requiredFor === 'BARGE'))
                     .map(item => ({
@@ -236,7 +146,7 @@ const ComplianceChecklist: React.FC<Props> = ({ shipment, onClose, onStatusChang
                                             {/* Status Icon & Label */}
                                             <div 
                                                 className="flex items-center space-x-3 cursor-pointer flex-1"
-                                                onClick={() => toggleVerify(item)}
+                                                onClick={() => toggleVerify(item, currentStatus)}
                                             >
                                                 <div className="transition-colors">
                                                     {getStatusIcon(currentStatus)}

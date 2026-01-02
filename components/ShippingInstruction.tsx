@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { ShipmentMV, ShipmentType } from '../types';
 import { X, Printer } from 'lucide-react';
@@ -12,7 +13,16 @@ interface Props {
 
 const ShippingInstruction: React.FC<Props> = ({ shipment, recipientType, onClose }) => {
   const currentDate = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const siNumber = `SI/${shipment.voyageNumber}/NCE/${new Date().getMonth() + 1}/${new Date().getFullYear()}`;
+  
+  // Generate distinct SI Number based on Recipient
+  const recipientCodeMap: Record<SIRecipient, string> = {
+      'MINER': 'MIN',
+      'SURVEYOR': 'SURV',
+      'BARGE_AGENT': 'B-AGT',
+      'PPJK': 'CUST',
+      'VESSEL_AGENT': 'V-AGT'
+  };
+  const siNumber = `SI/${shipment.voyageNumber}/NCE-${recipientCodeMap[recipientType]}/${new Date().getMonth() + 1}/${new Date().getFullYear()}`;
 
   const isMotherVessel = shipment.type === ShipmentType.MOTHER_VESSEL;
 
@@ -140,8 +150,27 @@ const ShippingInstruction: React.FC<Props> = ({ shipment, recipientType, onClose
     }
   };
 
+  // Helper: Specific instructions text based on recipient
+  const getSpecialInstructions = () => {
+    switch(recipientType) {
+        case 'MINER':
+            return "Please ensure the cargo is ready at the Jetty and MOMS/Royalty payment has been settled prior to barge arrival to avoid demurrage. Coordinate with Surveyor for quality sampling during loading.";
+        case 'SURVEYOR':
+            return "You are appointed to conduct Draft Survey and Sampling Analysis during loading operations. Please ensure samples are taken and prepared according to ASTM standards and witness the loading process continuously.";
+        case 'BARGE_AGENT':
+            return "Please arrange Inward/Outward Manifest and Clearance promptly. Ensure the tug & barge arrive at the loading point on time as per Laycan and coordinate with the Miner for jetty berthing.";
+        case 'PPJK':
+            return "Please prepare draft PEB immediately upon receiving the final Invoice/Packing List. Ensure the HS Code matches the requirement (2701.19.00.00) and monitor the LS issuance status.";
+        case 'VESSEL_AGENT':
+            return "Please coordinate with the Master for Notice of Readiness (NOR) tendering upon arrival. Ensure all port dues are settled to avoid sailing delays and assist in obtaining the Port Clearance (SPB) immediately after loading completion.";
+        default:
+            return "Please proceed with the necessary arrangements for this shipment according to standard operating procedures.";
+    }
+  };
+
   const recipient = getRecipientDetails();
   const documents = getRequiredDocuments();
+  const specialInstructions = getSpecialInstructions();
   const primaryBarge = shipment.barges[0];
 
   return (
@@ -215,8 +244,9 @@ const ShippingInstruction: React.FC<Props> = ({ shipment, recipientType, onClose
             <div>: {currentDate}</div>
           </div>
 
-          <p className="mb-4">
-            Following to our upcoming shipment, please find below the Shipping Instruction for your reference and perusal:
+          <p className="mb-4 text-justify">
+            Following to our upcoming shipment, please find below the Shipping Instruction for your reference and perusal. 
+            <strong> {specialInstructions}</strong>
           </p>
 
           {/* Shipment Details Table */}
@@ -313,7 +343,7 @@ const ShippingInstruction: React.FC<Props> = ({ shipment, recipientType, onClose
 
           {/* Documents Required Section */}
           <div className="mb-12 border-t border-black pt-4">
-            <h4 className="font-bold underline mb-2">Documents Required:</h4>
+            <h4 className="font-bold underline mb-2">Documents Required from {recipientType === 'PPJK' ? 'Customs Broker' : recipientType.replace('_', ' ')}:</h4>
             <ul className="list-decimal pl-5 space-y-1">
               {documents.map((doc, index) => (
                 <li key={index} className="pl-1">{doc}</li>
@@ -350,7 +380,7 @@ const ShippingInstruction: React.FC<Props> = ({ shipment, recipientType, onClose
 
           {/* Watermark for context */}
           <div className="absolute bottom-12 right-12 opacity-10 font-bold text-6xl text-slate-400 rotate-[-15deg] pointer-events-none print:hidden">
-            {recipientType} COPY
+            {recipientType.replace('_', ' ')}
           </div>
 
         </div>
